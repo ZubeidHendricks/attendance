@@ -7,47 +7,48 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
-  role: text("role").notNull(), // 'teacher', 'student', 'parent'
+  role: text("role").notNull(), // 'admin', 'manager', 'employee'
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   email: text("email").notNull().unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const students = pgTable("students", {
+export const employees = pgTable("employees", {
   id: serial("id").primaryKey(),
-  studentId: text("student_id").notNull().unique(),
+  employeeId: text("employee_id").notNull().unique(),
   userId: integer("user_id").references(() => users.id),
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
-  grade: text("grade").notNull(),
-  section: text("section").notNull(),
-  parentId: integer("parent_id").references(() => users.id),
+  department: text("department").notNull(),
+  position: text("position").notNull(),
+  managerId: integer("manager_id").references(() => users.id),
   profileImage: text("profile_image"),
   faceEncodings: text("face_encodings"), // JSON string of face encodings
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const classes = pgTable("classes", {
+export const departments = pgTable("departments", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  subject: text("subject").notNull(),
-  teacherId: integer("teacher_id").references(() => users.id).notNull(),
-  grade: text("grade").notNull(),
-  section: text("section").notNull(),
-  schedule: text("schedule"), // JSON string for class schedule
+  description: text("description").notNull(),
+  managerId: integer("manager_id").references(() => users.id).notNull(),
+  location: text("location").notNull(),
+  shift: text("shift").notNull(),
+  schedule: text("schedule"), // JSON string for department schedule
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const attendanceRecords = pgTable("attendance_records", {
   id: serial("id").primaryKey(),
-  studentId: integer("student_id").references(() => students.id).notNull(),
-  classId: integer("class_id").references(() => classes.id).notNull(),
+  employeeId: integer("employee_id").references(() => employees.id).notNull(),
+  departmentId: integer("department_id").references(() => departments.id).notNull(),
   date: timestamp("date").notNull(),
   status: text("status").notNull(), // 'present', 'absent', 'late'
   timeIn: timestamp("time_in"),
+  timeOut: timestamp("time_out"),
   recognitionConfidence: decimal("recognition_confidence"),
   notes: text("notes"),
   markedBy: integer("marked_by").references(() => users.id),
@@ -61,56 +62,56 @@ export const notifications = pgTable("notifications", {
   title: text("title").notNull(),
   message: text("message").notNull(),
   isRead: boolean("is_read").default(false).notNull(),
-  studentId: integer("student_id").references(() => students.id),
+  employeeId: integer("employee_id").references(() => employees.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // Relations
 export const usersRelations = relations(users, ({ many, one }) => ({
-  studentProfile: one(students, {
+  employeeProfile: one(employees, {
     fields: [users.id],
-    references: [students.userId],
+    references: [employees.userId],
   }),
-  children: many(students, {
-    relationName: "parentChildren"
+  managedEmployees: many(employees, {
+    relationName: "managerEmployees"
   }),
-  teacherClasses: many(classes),
+  managedDepartments: many(departments),
   notifications: many(notifications),
   markedAttendance: many(attendanceRecords, {
     relationName: "markedBy"
   }),
 }));
 
-export const studentsRelations = relations(students, ({ one, many }) => ({
+export const employeesRelations = relations(employees, ({ one, many }) => ({
   user: one(users, {
-    fields: [students.userId],
+    fields: [employees.userId],
     references: [users.id],
   }),
-  parent: one(users, {
-    fields: [students.parentId],
+  manager: one(users, {
+    fields: [employees.managerId],
     references: [users.id],
-    relationName: "parentChildren"
+    relationName: "managerEmployees"
   }),
   attendanceRecords: many(attendanceRecords),
   notifications: many(notifications),
 }));
 
-export const classesRelations = relations(classes, ({ one, many }) => ({
-  teacher: one(users, {
-    fields: [classes.teacherId],
+export const departmentsRelations = relations(departments, ({ one, many }) => ({
+  manager: one(users, {
+    fields: [departments.managerId],
     references: [users.id],
   }),
   attendanceRecords: many(attendanceRecords),
 }));
 
 export const attendanceRecordsRelations = relations(attendanceRecords, ({ one }) => ({
-  student: one(students, {
-    fields: [attendanceRecords.studentId],
-    references: [students.id],
+  employee: one(employees, {
+    fields: [attendanceRecords.employeeId],
+    references: [employees.id],
   }),
-  class: one(classes, {
-    fields: [attendanceRecords.classId],
-    references: [classes.id],
+  department: one(departments, {
+    fields: [attendanceRecords.departmentId],
+    references: [departments.id],
   }),
   markedByUser: one(users, {
     fields: [attendanceRecords.markedBy],
@@ -124,9 +125,9 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
     fields: [notifications.userId],
     references: [users.id],
   }),
-  student: one(students, {
-    fields: [notifications.studentId],
-    references: [students.id],
+  employee: one(employees, {
+    fields: [notifications.employeeId],
+    references: [employees.id],
   }),
 }));
 
@@ -136,12 +137,12 @@ export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
 });
 
-export const insertStudentSchema = createInsertSchema(students).omit({
+export const insertEmployeeSchema = createInsertSchema(employees).omit({
   id: true,
   createdAt: true,
 });
 
-export const insertClassSchema = createInsertSchema(classes).omit({
+export const insertDepartmentSchema = createInsertSchema(departments).omit({
   id: true,
   createdAt: true,
 });
@@ -159,10 +160,10 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
-export type Student = typeof students.$inferSelect;
-export type InsertStudent = z.infer<typeof insertStudentSchema>;
-export type Class = typeof classes.$inferSelect;
-export type InsertClass = z.infer<typeof insertClassSchema>;
+export type Employee = typeof employees.$inferSelect;
+export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
+export type Department = typeof departments.$inferSelect;
+export type InsertDepartment = z.infer<typeof insertDepartmentSchema>;
 export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
 export type Notification = typeof notifications.$inferSelect;

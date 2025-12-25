@@ -1,0 +1,42 @@
+name: student-attendance-tracking
+region: nyc
+
+services:
+  - name: web
+    dockerfile_path: Dockerfile
+    source_dir: /
+
+    build_command: npm run build
+    run_command: npm start
+
+    environment_slug: node-js
+
+    envs:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+      - key: SESSION_SECRET
+        scope: RUN_AND_BUILD_TIME
+        type: SECRET
+
+    http_port: 3000
+
+    instance_count: 1
+    instance_size_slug: basic-xxs
+
+    health_check:
+      http_path: /
+      initial_delay_seconds: 60
+      period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+
+databases:
+  - name: attendance-db
+    engine: PG
+    version: "16"
+    production: true
+    cluster_name: attendance-cluster

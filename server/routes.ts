@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertStudentSchema, insertAttendanceRecordSchema } from "@shared/schema";
+import { insertUserSchema, insertEmployeeSchema, insertAttendanceRecordSchema } from "@shared/schema";
 import { spawn } from "child_process";
 import multer from "multer";
 import path from "path";
@@ -90,21 +90,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Student routes
-  app.get("/api/students", async (req, res) => {
+  // Employee routes
+  app.get("/api/employees", async (req, res) => {
     try {
-      const students = await storage.getAllStudents();
-      res.json(students);
+      const employees = await storage.getAllEmployees();
+      res.json(employees);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch students" });
+      res.status(500).json({ message: "Failed to fetch employees" });
     }
   });
 
-  app.post("/api/students", upload.single('photo'), async (req, res) => {
+  app.post("/api/employees", upload.single('photo'), async (req, res) => {
     try {
-      const studentData = insertStudentSchema.parse(req.body);
+      const employeeData = insertEmployeeSchema.parse(req.body);
       
-      const student = await storage.createStudent(studentData);
+      const employee = await storage.createEmployee(employeeData);
       
       // If photo was uploaded, process it for facial recognition
       if (req.file) {
@@ -113,14 +113,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             path.join(__dirname, 'facial-recognition.py'),
             'register',
             req.file.path,
-            student.id.toString()
+            employee.id.toString()
           ]);
 
           pythonProcess.stdout.on('data', async (data) => {
             try {
               const result = JSON.parse(data.toString());
               if (result.success && result.encodings) {
-                await storage.updateStudentFaceEncodings(student.id, JSON.stringify(result.encodings));
+                await storage.updateEmployeeFaceEncodings(employee.id, JSON.stringify(result.encodings));
               }
             } catch (err) {
               console.error('Failed to parse Python output:', err);
@@ -138,9 +138,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      res.json(student);
+      res.json(employee);
     } catch (error) {
-      res.status(400).json({ message: "Failed to create student" });
+      res.status(400).json({ message: "Failed to create employee" });
     }
   });
 
@@ -151,9 +151,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "No image uploaded" });
       }
 
-      const { classId } = req.body;
-      if (!classId) {
-        return res.status(400).json({ message: "Class ID is required" });
+      const { departmentId } = req.body;
+      if (!departmentId) {
+        return res.status(400).json({ message: "Department ID is required" });
       }
 
       // Process image with facial recognition
@@ -188,16 +188,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return res.status(400).json({ message: result.error || "Recognition failed" });
           }
 
-          // Mark attendance for recognized students
+          // Mark attendance for recognized employees
           const attendanceRecords = [];
           const now = new Date();
 
           for (const recognition of result.recognitions) {
-            const student = await storage.getStudent(recognition.studentId);
-            if (student) {
+            const employee = await storage.getEmployee(recognition.employeeId);
+            if (employee) {
               const attendanceRecord = {
-                studentId: student.id,
-                classId: parseInt(classId),
+                employeeId: employee.id,
+                departmentId: parseInt(departmentId),
                 date: now,
                 status: 'present' as const,
                 timeIn: now,
@@ -212,16 +212,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (attendanceRecords.length > 0) {
             const createdRecords = await storage.markMultipleAttendance(attendanceRecords);
             
-            // Create notifications for parents
+            // Create notifications for managers
             for (const record of createdRecords) {
-              const student = await storage.getStudent(record.studentId);
-              if (student?.parentId) {
+              const employee = await storage.getEmployee(record.employeeId);
+              if (employee?.managerId) {
                 await storage.createNotification({
-                  userId: student.parentId,
+                  userId: employee.managerId,
                   type: 'attendance',
-                  title: `${student.firstName} marked present`,
-                  message: `${student.firstName} ${student.lastName} was automatically marked present using facial recognition`,
-                  studentId: student.id,
+                  title: `${employee.firstName} marked present`,
+                  message: `${employee.firstName} ${employee.lastName} was automatically marked present using facial recognition`,
+                  employeeId: employee.id,
                 });
               }
             }
@@ -229,7 +229,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           res.json({
             success: true,
-            recognizedStudents: result.recognitions.length,
+            recognizedEmployees: result.recognitions.length,
             attendanceMarked: attendanceRecords.length,
             recognitions: result.recognitions
           });
@@ -247,56 +247,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Attendance routes
-  app.get("/api/attendance/class/:classId/date/:date", async (req, res) => {
+  app.get("/api/attendance/department/:departmentId/date/:date", async (req, res) => {
     try {
-      const { classId, date } = req.params;
+      const { departmentId, date } = req.params;
       const attendanceDate = new Date(date);
       
-      const records = await storage.getAttendanceByClassAndDate(parseInt(classId), attendanceDate);
+      const records = await storage.getAttendanceByDepartmentAndDate(parseInt(departmentId), attendanceDate);
       res.json(records);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch attendance records" });
     }
   });
 
-  app.get("/api/attendance/student/:studentId", async (req, res) => {
+  app.get("/api/attendance/employee/:employeeId", async (req, res) => {
     try {
-      const { studentId } = req.params;
-      const stats = await storage.getStudentAttendanceStats(parseInt(studentId));
+      const { employeeId } = req.params;
+      const stats = await storage.getEmployeeAttendanceStats(parseInt(employeeId));
       res.json(stats);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch student attendance" });
+      res.status(500).json({ message: "Failed to fetch employee attendance" });
     }
   });
 
   // Dashboard stats
-  app.get("/api/dashboard/teacher/:teacherId", async (req, res) => {
+  app.get("/api/dashboard/manager/:managerId", async (req, res) => {
     try {
-      const { teacherId } = req.params;
-      const stats = await storage.getTeacherStats(parseInt(teacherId));
+      const { managerId } = req.params;
+      const stats = await storage.getManagerStats(parseInt(managerId));
       res.json(stats);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch teacher stats" });
+      res.status(500).json({ message: "Failed to fetch manager stats" });
     }
   });
 
-  app.get("/api/dashboard/student/:studentId", async (req, res) => {
+  app.get("/api/dashboard/employee/:employeeId", async (req, res) => {
     try {
-      const { studentId } = req.params;
-      const stats = await storage.getStudentStats(parseInt(studentId));
+      const { employeeId } = req.params;
+      const stats = await storage.getEmployeeStats(parseInt(employeeId));
       res.json(stats);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch student stats" });
+      res.status(500).json({ message: "Failed to fetch employee stats" });
     }
   });
 
-  app.get("/api/dashboard/parent/:parentId", async (req, res) => {
+  app.get("/api/dashboard/admin/:adminId", async (req, res) => {
     try {
-      const { parentId } = req.params;
-      const stats = await storage.getParentStats(parseInt(parentId));
+      const { adminId } = req.params;
+      const stats = await storage.getAdminStats(parseInt(adminId));
       res.json(stats);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch parent stats" });
+      res.status(500).json({ message: "Failed to fetch admin stats" });
     }
   });
 
@@ -321,105 +321,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Initialize sample data including the 5 students from the image
+  // Initialize sample data
   app.post("/api/init-sample-data", async (req, res) => {
     try {
-      // Create sample teacher
-      const teacher = await storage.createUser({
-        username: "prof.johnson",
+      // Create sample admin
+      const admin = await storage.createUser({
+        username: "admin",
         password: "password123",
-        role: "teacher",
+        role: "admin",
         firstName: "John",
-        lastName: "Johnson",
-        email: "prof.johnson@school.edu"
+        lastName: "Anderson",
+        email: "admin@company.com"
       });
 
-      // Create sample parent
-      const parent = await storage.createUser({
-        username: "parent1",
+      // Create sample manager
+      const manager = await storage.createUser({
+        username: "manager1",
         password: "password123",
-        role: "parent",
-        firstName: "Mary",
-        lastName: "Chen",
-        email: "mary.chen@email.com"
+        role: "manager",
+        firstName: "Sarah",
+        lastName: "Mitchell",
+        email: "sarah.mitchell@company.com"
       });
 
-      // Create sample class
-      const mathClass = await storage.createClass({
-        name: "Mathematics",
-        subject: "Mathematics",
-        teacherId: teacher.id,
-        grade: "10",
-        section: "A",
-        schedule: JSON.stringify({ time: "09:00", days: ["Monday", "Wednesday", "Friday"] })
+      // Create sample department
+      const itDepartment = await storage.createDepartment({
+        name: "Information Technology",
+        description: "IT Department",
+        managerId: manager.id,
+        location: "Building A - Floor 3",
+        shift: "Day Shift",
+        schedule: JSON.stringify({ startTime: "09:00", endTime: "17:00", days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] })
       });
 
-      // Create the 5 students from the uploaded image
-      const sampleStudents = [
+      // Create sample employees
+      const sampleEmployees = [
         {
-          studentId: "STU001",
+          employeeId: "EMP001",
           firstName: "Alex",
           lastName: "Johnson",
-          grade: "10",
-          section: "A",
-          parentId: parent.id,
+          department: "Information Technology",
+          position: "Software Engineer",
+          managerId: manager.id,
           profileImage: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d",
           isActive: true
         },
         {
-          studentId: "STU002",
+          employeeId: "EMP002",
           firstName: "Sarah",
           lastName: "Chen",
-          grade: "10",
-          section: "A",
-          parentId: parent.id,
+          department: "Information Technology",
+          position: "UX Designer",
+          managerId: manager.id,
           profileImage: "https://pixabay.com/get/g247a71a9ae678e2a2ca77efd4385cfc0ec7336459f88cbf286ea1feb1984f732832bd152613a7c40114cf2f7ca4d2e6b8b747595b2fdd8f4ad6aeee2fddfd778_1280.jpg",
           isActive: true
         },
         {
-          studentId: "STU003",
+          employeeId: "EMP003",
           firstName: "Marcus",
           lastName: "Williams",
-          grade: "10",
-          section: "A",
-          parentId: parent.id,
+          department: "Information Technology",
+          position: "DevOps Engineer",
+          managerId: manager.id,
           profileImage: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e",
           isActive: true
         },
         {
-          studentId: "STU004",
+          employeeId: "EMP004",
           firstName: "Emma",
           lastName: "Davis",
-          grade: "10",
-          section: "A",
-          parentId: parent.id,
+          department: "Information Technology",
+          position: "Project Manager",
+          managerId: manager.id,
           profileImage: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80",
           isActive: true
         },
         {
-          studentId: "STU005",
+          employeeId: "EMP005",
           firstName: "Michael",
           lastName: "Brown",
-          grade: "10",
-          section: "A",
-          parentId: parent.id,
+          department: "Information Technology",
+          position: "Data Analyst",
+          managerId: manager.id,
           profileImage: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e",
           isActive: true
         }
       ];
 
-      const createdStudents = [];
-      for (const studentData of sampleStudents) {
-        const student = await storage.createStudent(studentData);
-        createdStudents.push(student);
+      const createdEmployees = [];
+      for (const employeeData of sampleEmployees) {
+        const employee = await storage.createEmployee(employeeData);
+        createdEmployees.push(employee);
       }
 
       res.json({ 
         message: "Sample data initialized successfully",
-        teacher,
-        parent,
-        mathClass,
-        students: createdStudents
+        admin,
+        manager,
+        itDepartment,
+        employees: createdEmployees
       });
     } catch (error) {
       console.error('Failed to initialize sample data:', error);

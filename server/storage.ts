@@ -1,15 +1,15 @@
 import { 
   users, 
-  students, 
-  classes, 
+  employees, 
+  departments, 
   attendanceRecords, 
   notifications,
   type User, 
   type InsertUser,
-  type Student,
-  type InsertStudent,
-  type Class,
-  type InsertClass,
+  type Employee,
+  type InsertEmployee,
+  type Department,
+  type InsertDepartment,
   type AttendanceRecord,
   type InsertAttendanceRecord,
   type Notification,
@@ -24,24 +24,24 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
 
-  // Student methods
-  getStudent(id: number): Promise<Student | undefined>;
-  getStudentByStudentId(studentId: string): Promise<Student | undefined>;
-  getStudentsByParentId(parentId: number): Promise<Student[]>;
-  getAllStudents(): Promise<Student[]>;
-  createStudent(student: InsertStudent): Promise<Student>;
-  updateStudentFaceEncodings(id: number, encodings: string): Promise<Student | undefined>;
+  // Employee methods
+  getEmployee(id: number): Promise<Employee | undefined>;
+  getEmployeeByEmployeeId(employeeId: string): Promise<Employee | undefined>;
+  getEmployeesByManagerId(managerId: number): Promise<Employee[]>;
+  getAllEmployees(): Promise<Employee[]>;
+  createEmployee(employee: InsertEmployee): Promise<Employee>;
+  updateEmployeeFaceEncodings(id: number, encodings: string): Promise<Employee | undefined>;
 
-  // Class methods
-  getClass(id: number): Promise<Class | undefined>;
-  getClassesByTeacherId(teacherId: number): Promise<Class[]>;
-  createClass(classData: InsertClass): Promise<Class>;
+  // Department methods
+  getDepartment(id: number): Promise<Department | undefined>;
+  getDepartmentsByManagerId(managerId: number): Promise<Department[]>;
+  createDepartment(departmentData: InsertDepartment): Promise<Department>;
 
   // Attendance methods
   getAttendanceRecord(id: number): Promise<AttendanceRecord | undefined>;
-  getAttendanceByStudentAndDate(studentId: number, date: Date): Promise<AttendanceRecord[]>;
-  getAttendanceByClassAndDate(classId: number, date: Date): Promise<AttendanceRecord[]>;
-  getStudentAttendanceStats(studentId: number): Promise<any>;
+  getAttendanceByEmployeeAndDate(employeeId: number, date: Date): Promise<AttendanceRecord[]>;
+  getAttendanceByDepartmentAndDate(departmentId: number, date: Date): Promise<AttendanceRecord[]>;
+  getEmployeeAttendanceStats(employeeId: number): Promise<any>;
   createAttendanceRecord(record: InsertAttendanceRecord): Promise<AttendanceRecord>;
   markMultipleAttendance(records: InsertAttendanceRecord[]): Promise<AttendanceRecord[]>;
 
@@ -51,9 +51,9 @@ export interface IStorage {
   markNotificationAsRead(id: number): Promise<void>;
 
   // Dashboard stats
-  getTeacherStats(teacherId: number): Promise<any>;
-  getStudentStats(studentId: number): Promise<any>;
-  getParentStats(parentId: number): Promise<any>;
+  getManagerStats(managerId: number): Promise<any>;
+  getEmployeeStats(employeeId: number): Promise<any>;
+  getAdminStats(adminId: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -76,58 +76,58 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  // Student methods
-  async getStudent(id: number): Promise<Student | undefined> {
-    const [student] = await db.select().from(students).where(eq(students.id, id));
-    return student || undefined;
+  // Employee methods
+  async getEmployee(id: number): Promise<Employee | undefined> {
+    const [employee] = await db.select().from(employees).where(eq(employees.id, id));
+    return employee || undefined;
   }
 
-  async getStudentByStudentId(studentId: string): Promise<Student | undefined> {
-    const [student] = await db.select().from(students).where(eq(students.studentId, studentId));
-    return student || undefined;
+  async getEmployeeByEmployeeId(employeeId: string): Promise<Employee | undefined> {
+    const [employee] = await db.select().from(employees).where(eq(employees.employeeId, employeeId));
+    return employee || undefined;
   }
 
-  async getStudentsByParentId(parentId: number): Promise<Student[]> {
-    return await db.select().from(students).where(eq(students.parentId, parentId));
+  async getEmployeesByManagerId(managerId: number): Promise<Employee[]> {
+    return await db.select().from(employees).where(eq(employees.managerId, managerId));
   }
 
-  async getAllStudents(): Promise<Student[]> {
-    return await db.select().from(students).where(eq(students.isActive, true));
+  async getAllEmployees(): Promise<Employee[]> {
+    return await db.select().from(employees).where(eq(employees.isActive, true));
   }
 
-  async createStudent(insertStudent: InsertStudent): Promise<Student> {
-    const [student] = await db
-      .insert(students)
-      .values(insertStudent)
+  async createEmployee(insertEmployee: InsertEmployee): Promise<Employee> {
+    const [employee] = await db
+      .insert(employees)
+      .values(insertEmployee)
       .returning();
-    return student;
+    return employee;
   }
 
-  async updateStudentFaceEncodings(id: number, encodings: string): Promise<Student | undefined> {
-    const [student] = await db
-      .update(students)
+  async updateEmployeeFaceEncodings(id: number, encodings: string): Promise<Employee | undefined> {
+    const [employee] = await db
+      .update(employees)
       .set({ faceEncodings: encodings })
-      .where(eq(students.id, id))
+      .where(eq(employees.id, id))
       .returning();
-    return student || undefined;
+    return employee || undefined;
   }
 
-  // Class methods
-  async getClass(id: number): Promise<Class | undefined> {
-    const [classData] = await db.select().from(classes).where(eq(classes.id, id));
-    return classData || undefined;
+  // Department methods
+  async getDepartment(id: number): Promise<Department | undefined> {
+    const [departmentData] = await db.select().from(departments).where(eq(departments.id, id));
+    return departmentData || undefined;
   }
 
-  async getClassesByTeacherId(teacherId: number): Promise<Class[]> {
-    return await db.select().from(classes).where(eq(classes.teacherId, teacherId));
+  async getDepartmentsByManagerId(managerId: number): Promise<Department[]> {
+    return await db.select().from(departments).where(eq(departments.managerId, managerId));
   }
 
-  async createClass(insertClass: InsertClass): Promise<Class> {
-    const [classData] = await db
-      .insert(classes)
-      .values(insertClass)
+  async createDepartment(insertDepartment: InsertDepartment): Promise<Department> {
+    const [departmentData] = await db
+      .insert(departments)
+      .values(insertDepartment)
       .returning();
-    return classData;
+    return departmentData;
   }
 
   // Attendance methods
@@ -136,7 +136,7 @@ export class DatabaseStorage implements IStorage {
     return record || undefined;
   }
 
-  async getAttendanceByStudentAndDate(studentId: number, date: Date): Promise<AttendanceRecord[]> {
+  async getAttendanceByEmployeeAndDate(employeeId: number, date: Date): Promise<AttendanceRecord[]> {
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
@@ -147,14 +147,14 @@ export class DatabaseStorage implements IStorage {
       .from(attendanceRecords)
       .where(
         and(
-          eq(attendanceRecords.studentId, studentId),
+          eq(attendanceRecords.employeeId, employeeId),
           sql`${attendanceRecords.date} >= ${startOfDay}`,
           sql`${attendanceRecords.date} <= ${endOfDay}`
         )
       );
   }
 
-  async getAttendanceByClassAndDate(classId: number, date: Date): Promise<AttendanceRecord[]> {
+  async getAttendanceByDepartmentAndDate(departmentId: number, date: Date): Promise<AttendanceRecord[]> {
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
@@ -163,45 +163,46 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select({
         id: attendanceRecords.id,
-        studentId: attendanceRecords.studentId,
-        classId: attendanceRecords.classId,
+        employeeId: attendanceRecords.employeeId,
+        departmentId: attendanceRecords.departmentId,
         date: attendanceRecords.date,
         status: attendanceRecords.status,
         timeIn: attendanceRecords.timeIn,
+        timeOut: attendanceRecords.timeOut,
         recognitionConfidence: attendanceRecords.recognitionConfidence,
         notes: attendanceRecords.notes,
         markedBy: attendanceRecords.markedBy,
         createdAt: attendanceRecords.createdAt,
-        student: {
-          id: students.id,
-          studentId: students.studentId,
-          firstName: students.firstName,
-          lastName: students.lastName,
+        employee: {
+          id: employees.id,
+          employeeId: employees.employeeId,
+          firstName: employees.firstName,
+          lastName: employees.lastName,
         }
       })
       .from(attendanceRecords)
-      .leftJoin(students, eq(attendanceRecords.studentId, students.id))
+      .leftJoin(employees, eq(attendanceRecords.employeeId, employees.id))
       .where(
         and(
-          eq(attendanceRecords.classId, classId),
+          eq(attendanceRecords.departmentId, departmentId),
           sql`${attendanceRecords.date} >= ${startOfDay}`,
           sql`${attendanceRecords.date} <= ${endOfDay}`
         )
       );
   }
 
-  async getStudentAttendanceStats(studentId: number): Promise<any> {
+  async getEmployeeAttendanceStats(employeeId: number): Promise<any> {
     const totalDays = await db
       .select({ count: count() })
       .from(attendanceRecords)
-      .where(eq(attendanceRecords.studentId, studentId));
+      .where(eq(attendanceRecords.employeeId, employeeId));
 
     const presentDays = await db
       .select({ count: count() })
       .from(attendanceRecords)
       .where(
         and(
-          eq(attendanceRecords.studentId, studentId),
+          eq(attendanceRecords.employeeId, employeeId),
           eq(attendanceRecords.status, 'present')
         )
       );
@@ -211,7 +212,7 @@ export class DatabaseStorage implements IStorage {
       .from(attendanceRecords)
       .where(
         and(
-          eq(attendanceRecords.studentId, studentId),
+          eq(attendanceRecords.employeeId, employeeId),
           eq(attendanceRecords.status, 'late')
         )
       );
@@ -270,70 +271,77 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Dashboard stats
-  async getTeacherStats(teacherId: number): Promise<any> {
+  async getManagerStats(managerId: number): Promise<any> {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Get all students from teacher's classes
-    const teacherClasses = await db
+    // Get all employees under this manager
+    const managedEmployees = await db
       .select()
-      .from(classes)
-      .where(eq(classes.teacherId, teacherId));
+      .from(employees)
+      .where(eq(employees.managerId, managerId));
 
-    if (teacherClasses.length === 0) {
+    if (managedEmployees.length === 0) {
       return {
-        totalStudents: 0,
+        totalEmployees: 0,
         presentToday: 0,
         absentToday: 0,
         attendanceRate: 0
       };
     }
 
-    const classIds = teacherClasses.map(c => c.id);
+    const employeeIds = managedEmployees.map(e => e.id);
 
-    // Get today's attendance for all classes
-    const todayAttendance = classIds.length > 0 ? await db
+    // Get today's attendance for all employees
+    const todayAttendance = employeeIds.length > 0 ? await db
       .select()
       .from(attendanceRecords)
       .where(
         and(
-          sql`${attendanceRecords.classId} IN (${sql.join(classIds.map(id => sql`${id}`), sql`, `)})`,
+          sql`${attendanceRecords.employeeId} IN (${sql.join(employeeIds.map(id => sql`${id}`), sql`, `)})`,
           sql`${attendanceRecords.date} >= ${today}`
         )
       ) : [];
 
     const presentToday = todayAttendance.filter(a => a.status === 'present' || a.status === 'late').length;
-    const totalStudents = await db
-      .select({ count: count() })
-      .from(students)
-      .where(eq(students.isActive, true));
 
     return {
-      totalStudents: totalStudents[0]?.count || 0,
+      totalEmployees: managedEmployees.length,
       presentToday,
-      absentToday: (totalStudents[0]?.count || 0) - presentToday,
-      attendanceRate: totalStudents[0]?.count > 0 ? 
-        (presentToday / totalStudents[0].count * 100).toFixed(1) : 0
+      absentToday: managedEmployees.length - presentToday,
+      attendanceRate: managedEmployees.length > 0 ? 
+        (presentToday / managedEmployees.length * 100).toFixed(1) : 0
     };
   }
 
-  async getStudentStats(studentId: number): Promise<any> {
-    return await this.getStudentAttendanceStats(studentId);
+  async getEmployeeStats(employeeId: number): Promise<any> {
+    return await this.getEmployeeAttendanceStats(employeeId);
   }
 
-  async getParentStats(parentId: number): Promise<any> {
-    const children = await this.getStudentsByParentId(parentId);
-    const stats = await Promise.all(
-      children.map(async (child) => {
-        const childStats = await this.getStudentAttendanceStats(child.id);
-        return {
-          ...child,
-          ...childStats
-        };
-      })
-    );
+  async getAdminStats(adminId: number): Promise<any> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-    return stats;
+    const totalEmployees = await db
+      .select({ count: count() })
+      .from(employees)
+      .where(eq(employees.isActive, true));
+
+    // Get today's attendance
+    const todayAttendance = await db
+      .select()
+      .from(attendanceRecords)
+      .where(sql`${attendanceRecords.date} >= ${today}`);
+
+    const presentToday = todayAttendance.filter(a => a.status === 'present' || a.status === 'late').length;
+
+    return {
+      totalEmployees: totalEmployees[0]?.count || 0,
+      presentToday,
+      absentToday: (totalEmployees[0]?.count || 0) - presentToday,
+      attendanceRate: totalEmployees[0]?.count > 0 ? 
+        (presentToday / totalEmployees[0].count * 100).toFixed(1) : 0
+    };
   }
 }
 

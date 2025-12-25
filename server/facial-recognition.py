@@ -47,8 +47,8 @@ class FacialRecognitionSystem:
         face_region = cv2.resize(face_region, (100, 100))
         return face_region
 
-    def register_student(self, image_path, student_id):
-        """Register a new student's face"""
+    def register_employee(self, image_path, employee_id):
+        """Register a new employee's face"""
         try:
             # Load image
             image = cv2.imread(image_path)
@@ -68,19 +68,19 @@ class FacialRecognitionSystem:
             face_region = self.extract_face_features(gray, faces[0])
             
             # Store the face data
-            self.labels[int(student_id)] = student_id
+            self.labels[int(employee_id)] = employee_id
             
             # Save labels
             self.save_labels()
             
             # For LBPH training, we need multiple samples or existing model
-            # In real implementation, you'd collect multiple images per student
+            # In real implementation, you'd collect multiple images per employee
             # For demo purposes, we'll store the face encoding as base64
             face_encoding = cv2.imencode('.jpg', face_region)[1].tobytes()
             
             return {
                 "success": True, 
-                "message": "Student registered successfully",
+                "message": "Employee registered successfully",
                 "encodings": len(face_encoding)  # Simplified for demo
             }
 
@@ -103,18 +103,18 @@ class FacialRecognitionSystem:
 
             recognitions = []
             
-            # For demo purposes, simulate recognition of the 5 pre-registered students
+            # For demo purposes, simulate recognition of the 5 pre-registered employees
             # In real implementation, this would use the trained LBPH model
-            student_ids = [1, 2, 3, 4, 5]  # IDs of the pre-registered students
+            employee_ids = [1, 2, 3, 4, 5]  # IDs of the pre-registered employees
             
-            # Simulate recognizing up to 5 students from the group photo
-            num_to_recognize = min(len(faces), len(student_ids))
+            # Simulate recognizing up to 5 employees from the group photo
+            num_to_recognize = min(len(faces), len(employee_ids))
             
             for i in range(num_to_recognize):
                 face = faces[i]
                 # Simulate recognition with high confidence
                 recognitions.append({
-                    "studentId": student_ids[i],
+                    "employeeId": employee_ids[i],
                     "confidence": round(85 + np.random.random() * 10, 2),  # 85-95% confidence
                     "boundingBox": {
                         "x": int(face[0]),
@@ -168,7 +168,7 @@ class FacialRecognitionSystem:
             return False
 
     def save_labels(self):
-        """Save student labels"""
+        """Save employee labels"""
         try:
             with open(self.labels_path, 'wb') as f:
                 pickle.dump(self.labels, f)
@@ -188,11 +188,11 @@ def main():
     
     if operation == "register":
         if len(sys.argv) < 4:
-            print(json.dumps({"success": False, "error": "Student ID required for registration"}))
+            print(json.dumps({"success": False, "error": "Employee ID required for registration"}))
             return
         
-        student_id = sys.argv[3]
-        result = fr_system.register_student(image_path, student_id)
+        employee_id = sys.argv[3]
+        result = fr_system.register_employee(image_path, employee_id)
         print(json.dumps(result))
         
     elif operation == "recognize":

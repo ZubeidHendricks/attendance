@@ -36,7 +36,7 @@ export default function Login() {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       toast({
         title: "Login successful",
-        description: "Welcome to StudentTrackr!",
+        description: "Welcome to EmployeeTrackr!",
       });
     } catch (error: any) {
       toast({
@@ -74,7 +74,7 @@ export default function Login() {
         <div className="text-center">
           <div className="flex justify-center items-center space-x-2 mb-4">
             <Camera className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-bold text-gray-900">StudentTrackr</h1>
+            <h1 className="text-3xl font-bold text-gray-900">EmployeeTrackr</h1>
           </div>
           <p className="text-gray-600">Facial Recognition Attendance System</p>
         </div>
@@ -136,12 +136,12 @@ export default function Login() {
                 </Button>
                 <div className="grid grid-cols-1 gap-2 text-xs text-gray-500">
                   <div className="flex items-center justify-between">
-                    <span>Teacher:</span>
-                    <span>prof.johnson / password123</span>
+                    <span>Admin:</span>
+                    <span>admin / password123</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Parent:</span>
-                    <span>parent1 / password123</span>
+                    <span>Manager:</span>
+                    <span>manager1 / password123</span>
                   </div>
                 </div>
               </div>

@@ -1,0 +1,5 @@
+
+> employee-attendance-tracking@1.0.0 dev
+> npx tsx watch server/index.ts
+
+1:58:54 PM [express] serving on port 3000
